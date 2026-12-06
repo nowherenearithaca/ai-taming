@@ -1,9 +1,4 @@
 const get = id => document.getElementById(id);
-const controls = ['compose', 'response', 'review', 'simmer', 'overlap'];
-const composeTimes = { text: 35, voice: 15 };
-const phaseNames = { compose: 'Human composing', ai: 'AI working', review: 'Reviewing', simmer: 'Modeled simmering' };
-const barLabels = { compose: 'Human', ai: 'AI', review: 'Reviewing' };
-const responseMultipliers = [1, 1.6, 0.8];
 const timeFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric',
   hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZoneName: 'short'
@@ -13,8 +8,6 @@ const dayFormat = new Intl.DateTimeFormat('en-US', { ...timezone, year: 'numeric
 const clockTime = { hour: 'numeric', minute: '2-digit', hour12: true };
 const clockFormat = new Intl.DateTimeFormat('en-US', { ...timezone, ...clockTime });
 const datedClockFormat = new Intl.DateTimeFormat('en-US', { ...timezone, ...clockTime, month: 'short', day: 'numeric' });
-let mode = get('input-mode').value;
-let logRows = [];
 let logLoaded = false;
 const expandedLoops = new Set();
 
@@ -31,19 +24,14 @@ function duration(seconds) {
   return minutes ? `${minutes}m ${String(remainder).padStart(2, '0')}s` : `${seconds}s`;
 }
 
-function modeledResponse(seconds, index) {
-  return Math.round(seconds * responseMultipliers[index % responseMultipliers.length]);
+function recordedResponseMs(row) {
+  const sentAt = Date.parse(row.userAt);
+  const responseAt = Date.parse(row.assistantAt);
+  return Number.isFinite(sentAt) && responseAt >= sentAt ? responseAt - sentAt : null;
 }
 
 function drawMessageTimeline(rows) {
-  const typicalResponse = get('response').valueAsNumber;
-  const dated = rows.map((row, index) => {
-    const sentAt = Date.parse(row.userAt);
-    const responseAt = Date.parse(row.assistantAt);
-    const measured = Number.isFinite(sentAt) && responseAt >= sentAt;
-    const responseMs = measured ? responseAt - sentAt : 1000 * modeledResponse(typicalResponse, index);
-    return { row, timestamp: Date.parse(row.userAt || row.observedAt), responseMs, measured };
-  })
+  const dated = rows.map(row => ({ row, timestamp: Date.parse(row.userAt || row.observedAt), responseMs: recordedResponseMs(row) }))
     .filter(message => Number.isFinite(message.timestamp))
     .sort((a, b) => a.timestamp - b.timestamp);
   const chart = get('gap-chart');
@@ -54,23 +42,28 @@ function drawMessageTimeline(rows) {
   }
 
   const start = dated[0].timestamp;
-  const end = dated.reduce((latest, { timestamp, responseMs }) => Math.max(latest, timestamp + responseMs), start);
+  const end = dated.reduce((latest, { timestamp, responseMs }) => Math.max(latest, timestamp + (responseMs ?? 0)), start);
   const span = end - start;
-  get('modeled-wait-key').hidden = !dated.some(event => !event.measured);
-  get('measured-wait-key').hidden = !dated.some(event => event.measured);
+  const measured = dated.filter(event => event.responseMs !== null).length;
+  get('measured-wait-key').hidden = !measured;
+  const status = get('wait-status');
+  status.hidden = measured === dated.length;
+  status.textContent = measured ? `${dated.length - measured} without measured response times` : 'No measured AI response times in the log.';
   const stack = [];
-  const marks = dated.map(({ row, timestamp, responseMs, measured }) => {
+  const marks = dated.map(({ row, timestamp, responseMs }) => {
     const left = span ? 100 * (timestamp - start) / span : 50;
-    const width = span ? 100 * responseMs / span : 0;
+    const width = span ? 100 * (responseMs ?? 0) / span : 0;
     const free = stack.findIndex(last => left - last >= 3.5);
     const level = free === -1 ? stack.length : free;
     stack[level] = left + width;
-    const bar = node('span', measured ? 'wait-bar' : 'wait-bar modeled');
-    bar.style.left = `${left}%`;
-    bar.style.width = `${width}%`;
-    bar.title = `Loop ${row.id} · ${measured ? 'Measured' : 'Modeled'} AI response ${duration(Math.round(responseMs / 1000))}`;
-    bar.setAttribute('role', 'img');
-    bar.setAttribute('aria-label', bar.title);
+    const bar = responseMs === null ? null : node('span', 'wait-bar');
+    if (bar) {
+      bar.style.left = `${left}%`;
+      bar.style.width = `${width}%`;
+      bar.title = `Loop ${row.id} · Measured AI response ${duration(Math.round(responseMs / 1000))}`;
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', bar.title);
+    }
     const edge = left < 25 ? ' near-start' : left > 75 ? ' near-end' : '';
     const dot = node('button', `gap-dot${edge}`);
     dot.type = 'button';
@@ -100,10 +93,10 @@ function drawMessageTimeline(rows) {
   const spacing = Math.min(10, 42 / Math.max(1, stack.length - 1));
   for (const { bar, dot, level } of marks) {
     dot.style.bottom = `${3 + level * spacing}px`;
-    bar.style.bottom = `${6 + level * spacing}px`;
+    if (bar) bar.style.bottom = `${6 + level * spacing}px`;
   }
   get('gap-dots').style.height = `${12 + (stack.length - 1) * spacing}px`;
-  get('gap-dots').replaceChildren(...marks.flatMap(({ bar, dot }) => [bar, dot]));
+  get('gap-dots').replaceChildren(...marks.flatMap(({ bar, dot }) => bar ? [bar, dot] : [dot]));
   const sameDay = dayFormat.format(start) === dayFormat.format(end);
   const ticks = !span ? [50] : sameDay ? [0, 50, 100] : [0, 100];
   const formatter = sameDay ? clockFormat : datedClockFormat;
@@ -117,41 +110,8 @@ function drawMessageTimeline(rows) {
   get('gap-stats').textContent = missing ? `${timeLabel} · ${missing} without timestamps` : timeLabel;
 }
 
-function drawTimeline() {
-  const values = Object.fromEntries(controls.map(id => [id, get(id).valueAsNumber]));
-  const { compose, response, review, simmer, overlap } = values;
-  for (const id of controls) get(`${id}-value`).value = `${values[id]}${id === 'overlap' ? '%' : ' s'}`;
-  if (!logRows.length) return;
-
-  let elapsed = 0;
-  let unspecifiedTime = 0;
-  let scale = 0;
-  const exchanges = logRows.map((row, index) => {
-    const ai = modeledResponse(response, index);
-    const early = Math.min(ai, Math.round(simmer * overlap / 100));
-    const late = simmer - early;
-    const total = compose + ai + review + late;
-    const exchange = { row, ai, early, late, total, unspecified: ai - early };
-    elapsed += total;
-    scale = Math.max(scale, total);
-    unspecifiedTime += exchange.unspecified;
-    return exchange;
-  });
-  get('summary').textContent = `${duration(elapsed)} modeled total · ${duration(unspecifiedTime)} unspecified`;
-  const position = time => `${100 * time / scale}%`;
-
-  function addMark(lane, phase, start, length, detail = '') {
-    if (!length) return;
-    const bar = node('span', `mark ${phase}`);
-    bar.style.left = position(start);
-    bar.style.width = position(length);
-    bar.title = `${phaseNames[phase]} · ${duration(length)}${detail}`;
-    if (barLabels[phase]) bar.append(node('span', 'mark-label', barLabels[phase]));
-    lane.append(bar);
-    return bar;
-  }
-
-  const items = exchanges.reverse().map(({ row, ai, early, late, total, unspecified }) => {
+function renderLoops(rows) {
+  const items = [...rows].reverse().map(row => {
     const item = node('li');
     const header = node('div', 'loop-header');
     const label = node('button', 'loop-label', `Loop ${row.id}`);
@@ -165,32 +125,24 @@ function drawTimeline() {
     } else {
       label.append(node('span', 'loop-timestamp', ' · Time unavailable'));
     }
-    header.append(label, node('span', 'loop-duration', duration(total)));
+    header.append(label);
     const sent = node('p', 'sent-summary');
     sent.append(node('strong', '', 'Sent to AI '), document.createTextNode(row.user));
 
-    const lane = node('div', 'lane');
-    lane.setAttribute('aria-hidden', 'true');
-    const received = compose + ai;
-    addMark(lane, 'compose', 0, compose);
-    addMark(lane, 'ai', compose, ai, ` · Human activity unspecified ${duration(unspecified)}`);
-    if (early) addMark(lane, 'simmer', compose, early, ' during AI work').classList.add('overlap');
-    addMark(lane, 'review', received, review);
-    addMark(lane, 'simmer', received + review, late);
-
-    const phases = node('p', 'phase-detail', `Compose ${duration(compose)} · AI working ${duration(ai)} · Review ${duration(review)} · Modeled simmering ${duration(early)} during AI and ${duration(late)} after review.`);
-    phases.id = `loop-phases-${row.id}`;
-    phases.hidden = !expandedLoops.has(row.id);
-    label.setAttribute('aria-controls', phases.id);
-    label.setAttribute('aria-expanded', String(!phases.hidden));
+    const recordedMs = recordedResponseMs(row);
+    const response = node('p', 'response-detail', recordedMs === null ? 'No measured AI response time.' : `Measured AI response ${duration(Math.round(recordedMs / 1000))}.`);
+    response.id = `loop-response-${row.id}`;
+    response.hidden = !expandedLoops.has(row.id);
+    label.setAttribute('aria-controls', response.id);
+    label.setAttribute('aria-expanded', String(!response.hidden));
     label.addEventListener('click', () => {
-      phases.hidden = !phases.hidden;
-      label.setAttribute('aria-expanded', String(!phases.hidden));
-      if (phases.hidden) expandedLoops.delete(row.id);
+      response.hidden = !response.hidden;
+      label.setAttribute('aria-expanded', String(!response.hidden));
+      if (response.hidden) expandedLoops.delete(row.id);
       else expandedLoops.add(row.id);
     });
     const content = node('div');
-    content.append(header, sent, lane, phases);
+    content.append(header, sent, response);
     item.append(content);
     if (Number.isSafeInteger(row.id) && row.screenshot === `screenshots/loop-${row.id}.png`) {
       const screenshot = node('a', 'iteration-shot');
@@ -209,31 +161,8 @@ function drawTimeline() {
     return item;
   });
 
-  const axis = node('div', 'axis');
-  for (const time of [0, Math.round(scale / 2), scale]) {
-    const tick = node('span', '', duration(time));
-    tick.style.left = position(time);
-    axis.append(tick);
-  }
-  get('scale').replaceChildren(axis);
   get('loop-entries').replaceChildren(...items);
 }
-
-for (const [phase, label] of Object.entries(phaseNames)) {
-  const item = node('li');
-  item.append(node('span', `swatch ${phase}`), document.createTextNode(label));
-  get('legend').append(item);
-}
-
-get('input-mode').addEventListener('change', event => {
-  composeTimes[mode] = get('compose').valueAsNumber;
-  mode = event.target.value;
-  get('compose').value = composeTimes[mode];
-  drawTimeline();
-});
-for (const id of controls) get(id).addEventListener('input', drawTimeline);
-get('response').addEventListener('input', () => drawMessageTimeline(logRows));
-drawTimeline();
 
 function renderLog(source) {
   const rows = source.split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
@@ -262,16 +191,11 @@ function renderLog(source) {
   });
   get('log-entries').replaceChildren(...entries);
   get('log-status').textContent = entries.length ? '' : 'No exchanges recorded yet.';
-  logRows = rows;
   logLoaded = true;
   drawMessageTimeline(rows);
-  get('timeline').hidden = !rows.length;
   get('loop-count').textContent = `${rows.length} ${rows.length === 1 ? 'exchange' : 'exchanges'}`;
-  if (!rows.length) {
-    get('summary').textContent = 'No exchanges recorded yet.';
-    get('loop-entries').replaceChildren();
-  }
-  drawTimeline();
+  get('summary').textContent = rows.length ? '' : 'No exchanges recorded yet.';
+  renderLoops(rows);
 }
 
 async function loadLog() {

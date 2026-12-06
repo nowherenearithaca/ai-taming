@@ -9,9 +9,8 @@
 </head>
 <body>
   <main>
-    <header class="intro">
+    <header>
       <h1>The human–AI loop</h1>
-      <p>Follow our exchanges and explore how composing, AI work, and reviewing might fit together.</p>
     </header>
 
     <section class="gap-summary" aria-labelledby="gap-heading">
@@ -23,54 +22,26 @@
         <div id="gap-dots" class="gap-dots" role="group" aria-label="Messages in chronological order"></div>
         <div id="gap-axis" class="axis" aria-hidden="true"></div>
         <ul class="legend wait-legend" aria-label="AI response-time bars">
-          <li id="modeled-wait-key"><span class="wait-swatch modeled" aria-hidden="true"></span>Modeled AI response time</li>
           <li id="measured-wait-key" hidden><span class="wait-swatch" aria-hidden="true"></span>Measured AI response time</li>
+          <li id="wait-status"></li>
         </ul>
       </div>
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Project views">
-      <button id="loop-tab" role="tab" aria-selected="true" aria-controls="loop-panel">Loop model</button>
+      <button id="loop-tab" role="tab" aria-selected="true" aria-controls="loop-panel">Loops</button>
       <button id="log-tab" role="tab" aria-selected="false" aria-controls="log-panel" tabindex="-1">Interaction log</button>
     </nav>
 
     <section id="loop-panel" role="tabpanel" aria-labelledby="loop-tab" tabindex="0">
-      <details class="timing-settings">
-        <summary>Timing assumptions</summary>
-        <fieldset class="controls" aria-label="Timing assumptions">
-        <label for="input-mode">Input mode
-          <select id="input-mode"><option value="text">Text</option><option value="voice">Voice</option></select>
-        </label>
-        <label for="compose">Compose <output id="compose-value" for="compose"></output>
-          <input type="range" id="compose" min="5" max="120" step="1" value="35">
-        </label>
-        <label for="response">Typical AI response <output id="response-value" for="response"></output>
-          <input type="range" id="response" min="5" max="180" step="1" value="45">
-        </label>
-        <label for="review">Review <output id="review-value" for="review"></output>
-          <input type="range" id="review" min="5" max="90" step="1" value="25">
-        </label>
-        <label for="simmer">Optional simmer time <output id="simmer-value" for="simmer"></output>
-          <input type="range" id="simmer" min="0" max="120" step="1" value="0">
-        </label>
-        <label for="overlap">Simmer time allowed during AI work <output id="overlap-value" for="overlap"></output>
-          <input type="range" id="overlap" min="0" max="100" step="5" value="50">
-        </label>
-        <p class="control-note">Human activity during AI work is unspecified. Optional simmering during AI work appears as a stripe on the AI segment.</p>
-        </fieldset>
-      </details>
       <div class="chart-header">
         <div>
           <h2 id="loop-count">Project exchanges</h2>
-          <p>Newest first. Each loop uses the same time scale and hypothetical durations.</p>
+          <p>Newest first.</p>
         </div>
         <p id="summary" aria-live="polite"></p>
       </div>
-      <ul id="legend" class="legend" aria-label="Timeline phases"></ul>
-      <div id="timeline" hidden>
-        <div id="scale" aria-hidden="true"></div>
-        <ol id="loop-entries" class="loop-entries" aria-label="Exchange loops, newest first"></ol>
-      </div>
+      <ol id="loop-entries" class="loop-entries" aria-label="Exchange loops, newest first"></ol>
     </section>
 
     <section id="log-panel" role="tabpanel" aria-labelledby="log-tab" tabindex="0" hidden>
