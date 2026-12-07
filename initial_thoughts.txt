@@ -6,7 +6,7 @@ an exploration in how to manage, tame, and use ai, as well as how to properly se
 -- voice
 -- text
 
-- human cogitation/simmering on how to guide ai next based on current status of everything
+- human cogitation/simmering: keep what we're aiming for at the forefront, as best we understand it at the time. use that aim to decide what matters about the current situation and how to guide ai next. revisit the aim when something we learn changes it.
 
 - AI response time, time spent waiting and human can maximize things given choppy nature of AI responses and iteration based on the responses
 

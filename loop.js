@@ -46,6 +46,7 @@ function drawMessageTimeline(rows) {
   const span = end - start;
   const measured = dated.filter(event => event.responseMs !== null).length;
   get('measured-wait-key').hidden = !measured;
+  get('turning-point-key').hidden = !dated.some(({ row }) => row.turningPoint);
   const status = get('wait-status');
   status.hidden = measured === dated.length;
   status.textContent = measured ? `${dated.length - measured} without measured response times` : 'No measured AI response times in the log.';
@@ -65,19 +66,21 @@ function drawMessageTimeline(rows) {
       bar.setAttribute('aria-label', bar.title);
     }
     const edge = left < 25 ? ' near-start' : left > 75 ? ' near-end' : '';
-    const dot = node('button', `gap-dot${edge}`);
+    const dot = node('button', `gap-dot${edge}${row.turningPoint ? ' turning-point-dot' : ''}`);
     dot.type = 'button';
     dot.style.left = `${left}%`;
     const recordedTime = `${row.userAt ? '' : 'Observed '}${timeFormat.format(timestamp)}`;
-    dot.setAttribute('aria-label', `Loop ${row.id}: ${recordedTime}`);
+    dot.setAttribute('aria-label', `Loop ${row.id}: ${recordedTime}${row.turningPoint ? ' · Changed the next question' : ''}`);
     const tip = node('span', 'gap-tooltip');
     tip.id = `gap-tooltip-${row.id}`;
     tip.setAttribute('role', 'tooltip');
     dot.setAttribute('aria-describedby', tip.id);
     tip.append(node('strong', 'gap-tooltip-title', `Loop ${row.id} · ${recordedTime}`));
-    const prompt = node('span', 'gap-tooltip-prompt');
-    prompt.append(node('strong', '', 'Sent to AI · '), document.createTextNode(row.user));
-    tip.append(prompt);
+    for (const [label, summary] of [['Sent to AI', row.user], ['AI reply', row.assistant]]) {
+      const line = node('span', 'gap-tooltip-summary');
+      line.append(node('strong', '', `${label} · `), document.createTextNode(summary));
+      tip.append(line);
+    }
     dot.append(tip);
     for (const event of ['focus', 'pointerenter', 'click']) {
       dot.addEventListener(event, () => {
@@ -126,8 +129,10 @@ function renderLoops(rows) {
       label.append(node('span', 'loop-timestamp', ' · Time unavailable'));
     }
     header.append(label);
-    const sent = node('p', 'sent-summary');
+    const sent = node('p', 'loop-summary');
     sent.append(node('strong', '', 'Sent to AI '), document.createTextNode(row.user));
+    const reply = node('p', 'loop-summary');
+    reply.append(node('strong', '', 'AI reply '), document.createTextNode(row.assistant));
 
     const recordedMs = recordedResponseMs(row);
     const response = node('p', 'response-detail', recordedMs === null ? 'No measured AI response time.' : `Measured AI response ${duration(Math.round(recordedMs / 1000))}.`);
@@ -142,7 +147,13 @@ function renderLoops(rows) {
       else expandedLoops.add(row.id);
     });
     const content = node('div');
-    content.append(header, sent, response);
+    content.append(header, sent, reply);
+    if (row.turningPoint) {
+      const note = node('p', 'turning-point-note');
+      note.append(node('strong', '', 'What changed '), document.createTextNode(row.turningPoint));
+      content.append(note);
+    }
+    content.append(response);
     item.append(content);
     if (Number.isSafeInteger(row.id) && row.screenshot === `screenshots/loop-${row.id}.png`) {
       const screenshot = node('a', 'iteration-shot');

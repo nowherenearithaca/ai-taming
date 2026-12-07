@@ -11,6 +11,7 @@
   <main>
     <header>
       <h1>The human–AI loop</h1>
+      <p class="current-aim"><strong>Current aim</strong> Use this project as its own case study to understand what helps you stay curious, steer the AI, and decide where to go next.</p>
     </header>
 
     <section class="gap-summary" aria-labelledby="gap-heading">
@@ -21,8 +22,9 @@
       <div id="gap-chart" class="gap-chart" hidden>
         <div id="gap-dots" class="gap-dots" role="group" aria-label="Messages in chronological order"></div>
         <div id="gap-axis" class="axis" aria-hidden="true"></div>
-        <ul class="legend wait-legend" aria-label="AI response-time bars">
+        <ul class="legend wait-legend" aria-label="Timeline key">
           <li id="measured-wait-key" hidden><span class="wait-swatch" aria-hidden="true"></span>Measured AI response time</li>
+          <li id="turning-point-key" hidden><span class="turning-point-swatch" aria-hidden="true"></span>Changed the next question</li>
           <li id="wait-status"></li>
         </ul>
       </div>
@@ -46,7 +48,7 @@
 
     <section id="log-panel" role="tabpanel" aria-labelledby="log-tab" tabindex="0" hidden>
       <h2>Interaction log</h2>
-      <p>Summaries from this project. Times are shown in Eastern time.</p>
+      <p>Summaries of prompts and replies. Times are shown in Eastern time.</p>
       <p id="log-status" role="status"></p>
       <label id="log-picker" hidden>Open the project log <input id="log-file" type="file" accept=".jsonl,application/jsonl"></label>
       <ol id="log-entries" class="log-entries"></ol>
