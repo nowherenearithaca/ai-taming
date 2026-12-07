@@ -15,19 +15,22 @@
     </header>
 
     <section class="gap-summary" aria-labelledby="gap-heading">
-      <header class="gap-header">
-        <h2 id="gap-heading">Messages to AI over time</h2>
-        <p id="gap-stats">Loading the interaction log…</p>
-      </header>
-      <div id="gap-chart" class="gap-chart" hidden>
-        <div id="gap-dots" class="gap-dots" role="group" aria-label="Messages in chronological order"></div>
-        <div id="gap-axis" class="axis" aria-hidden="true"></div>
-        <ul class="legend wait-legend" aria-label="Timeline key">
-          <li id="measured-wait-key" hidden><span class="wait-swatch" aria-hidden="true"></span>Measured AI response time</li>
-          <li id="turning-point-key" hidden><span class="turning-point-swatch" aria-hidden="true"></span>Changed the next question</li>
-          <li id="wait-status"></li>
-        </ul>
+      <div class="timeline-overview">
+        <header class="gap-header">
+          <h2 id="gap-heading">Messages to AI over time</h2>
+          <p id="gap-stats">Loading the interaction log…</p>
+        </header>
+        <div id="gap-chart" class="gap-chart" hidden>
+          <div id="gap-dots" class="gap-dots" role="group" aria-label="Messages in chronological order"></div>
+          <div id="gap-axis" class="axis" aria-hidden="true"></div>
+          <ul class="legend wait-legend" aria-label="Timeline key">
+            <li id="measured-wait-key" hidden><span class="wait-swatch" aria-hidden="true"></span>Measured AI response time</li>
+            <li id="turning-point-key" hidden><span class="turning-point-swatch" aria-hidden="true"></span>Changed the next question</li>
+            <li id="wait-status"></li>
+          </ul>
+        </div>
       </div>
+      <figure id="latest-preview" class="latest-preview" hidden></figure>
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Project views">

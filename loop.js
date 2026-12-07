@@ -48,15 +48,10 @@ function drawMessageTimeline(rows) {
   get('measured-wait-key').hidden = !measured;
   get('turning-point-key').hidden = !dated.some(({ row }) => row.turningPoint);
   const status = get('wait-status');
-  status.hidden = measured === dated.length;
-  status.textContent = measured ? `${dated.length - measured} without measured response times` : 'No measured AI response times in the log.';
-  const stack = [];
+  status.textContent = measured ? `${measured} measured · ${dated.length - measured} unavailable` : 'No measured AI response times in the log.';
   const marks = dated.map(({ row, timestamp, responseMs }) => {
     const left = span ? 100 * (timestamp - start) / span : 50;
     const width = span ? 100 * (responseMs ?? 0) / span : 0;
-    const free = stack.findIndex(last => left - last >= 3.5);
-    const level = free === -1 ? stack.length : free;
-    stack[level] = left + width;
     const bar = responseMs === null ? null : node('span', 'wait-bar');
     if (bar) {
       bar.style.left = `${left}%`;
@@ -81,6 +76,9 @@ function drawMessageTimeline(rows) {
       line.append(node('strong', '', `${label} · `), document.createTextNode(summary));
       tip.append(line);
     }
+    if (responseMs !== null) {
+      tip.append(node('span', 'gap-tooltip-summary', `Measured AI response · ${duration(Math.round(responseMs / 1000))}`));
+    }
     dot.append(tip);
     for (const event of ['focus', 'pointerenter', 'click']) {
       dot.addEventListener(event, () => {
@@ -91,15 +89,9 @@ function drawMessageTimeline(rows) {
     dot.addEventListener('keydown', event => {
       if (event.key === 'Escape') dot.classList.add('dismissed');
     });
-    return { bar, dot, level };
+    return bar ? [bar, dot] : [dot];
   });
-  const spacing = Math.min(10, 42 / Math.max(1, stack.length - 1));
-  for (const { bar, dot, level } of marks) {
-    dot.style.bottom = `${3 + level * spacing}px`;
-    if (bar) bar.style.bottom = `${6 + level * spacing}px`;
-  }
-  get('gap-dots').style.height = `${12 + (stack.length - 1) * spacing}px`;
-  get('gap-dots').replaceChildren(...marks.flatMap(({ bar, dot }) => bar ? [bar, dot] : [dot]));
+  get('gap-dots').replaceChildren(...marks.flat());
   const sameDay = dayFormat.format(start) === dayFormat.format(end);
   const ticks = !span ? [50] : sameDay ? [0, 50, 100] : [0, 100];
   const formatter = sameDay ? clockFormat : datedClockFormat;
@@ -111,6 +103,36 @@ function drawMessageTimeline(rows) {
   const missing = rows.length - dated.length;
   const timeLabel = sameDay ? `${dayFormat.format(start)}, Eastern time` : 'Eastern time';
   get('gap-stats').textContent = missing ? `${timeLabel} · ${missing} without timestamps` : timeLabel;
+}
+
+function hasScreenshot(row) {
+  return Number.isSafeInteger(row.id) && row.screenshot === `screenshots/loop-${row.id}.png`;
+}
+
+function iterationScreenshot(row, lazy = true) {
+  const link = node('a', 'iteration-shot');
+  link.href = row.screenshot;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  const thumbnail = node('img');
+  thumbnail.src = row.screenshot;
+  thumbnail.alt = `Open screenshot of loop ${row.id} (new tab)`;
+  thumbnail.width = 1440;
+  thumbnail.height = 940;
+  thumbnail.loading = lazy ? 'lazy' : 'eager';
+  link.append(thumbnail);
+  return link;
+}
+
+function renderLatestPreview(rows) {
+  const latest = rows.findLast(hasScreenshot);
+  const preview = get('latest-preview');
+  preview.hidden = !latest;
+  if (latest) {
+    preview.replaceChildren(node('figcaption', '', `Latest preview · Loop ${latest.id}`), iterationScreenshot(latest, false));
+  } else {
+    preview.replaceChildren();
+  }
 }
 
 function renderLoops(rows) {
@@ -135,7 +157,10 @@ function renderLoops(rows) {
     reply.append(node('strong', '', 'AI reply '), document.createTextNode(row.assistant));
 
     const recordedMs = recordedResponseMs(row);
-    const response = node('p', 'response-detail', recordedMs === null ? 'No measured AI response time.' : `Measured AI response ${duration(Math.round(recordedMs / 1000))}.`);
+    if (recordedMs !== null) {
+      header.append(node('span', 'response-detail', `AI response ${duration(Math.round(recordedMs / 1000))}`));
+    }
+    const response = node('p', 'response-detail', recordedMs === null ? 'No measured AI response time.' : `Final AI reply recorded ${timeFormat.format(new Date(row.assistantAt))}.`);
     response.id = `loop-response-${row.id}`;
     response.hidden = !expandedLoops.has(row.id);
     label.setAttribute('aria-controls', response.id);
@@ -155,20 +180,7 @@ function renderLoops(rows) {
     }
     content.append(response);
     item.append(content);
-    if (Number.isSafeInteger(row.id) && row.screenshot === `screenshots/loop-${row.id}.png`) {
-      const screenshot = node('a', 'iteration-shot');
-      screenshot.href = row.screenshot;
-      screenshot.target = '_blank';
-      screenshot.rel = 'noopener';
-      const thumbnail = node('img');
-      thumbnail.src = row.screenshot;
-      thumbnail.alt = `Open screenshot of loop ${row.id} (new tab)`;
-      thumbnail.width = 1440;
-      thumbnail.height = 940;
-      thumbnail.loading = 'lazy';
-      screenshot.append(thumbnail);
-      item.append(screenshot);
-    }
+    if (hasScreenshot(row)) item.append(iterationScreenshot(row));
     return item;
   });
 
@@ -204,6 +216,7 @@ function renderLog(source) {
   get('log-status').textContent = entries.length ? '' : 'No exchanges recorded yet.';
   logLoaded = true;
   drawMessageTimeline(rows);
+  renderLatestPreview(rows);
   get('loop-count').textContent = `${rows.length} ${rows.length === 1 ? 'exchange' : 'exchanges'}`;
   get('summary').textContent = rows.length ? '' : 'No exchanges recorded yet.';
   renderLoops(rows);
