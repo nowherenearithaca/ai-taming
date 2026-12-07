@@ -31,6 +31,8 @@ p { color: var(--muted); }
 .gap-header h2 { font-size: 1rem; }
 .gap-header p { font-size: .85rem; }
 .gap-chart { margin: .35rem .3rem 0; }
+.timeline-scroll { overflow-x: auto; }
+.timeline-track { min-width: 100%; padding-inline: .4rem; }
 .gap-dots { position: relative; min-height: 1rem; }
 .wait-bar, .wait-swatch { border-top: 2px solid var(--ai); }
 .wait-bar { position: absolute; bottom: 1px; }
@@ -41,12 +43,10 @@ p { color: var(--muted); }
 .gap-dot:is(:hover, :focus-visible) { z-index: 1; }
 .gap-dot.turning-point-dot, .turning-point-swatch { border: 2px solid var(--compose); border-radius: 50%; background: var(--paper); }
 .turning-point-swatch { width: .54rem; height: .54rem; }
-.gap-tooltip { position: absolute; display: none; top: 100%; left: 50%; z-index: 2; width: min(22rem, 62vw); padding: .55rem .65rem; border-radius: .25rem; background: var(--ink); color: var(--paper); font: 400 .8rem/1.4 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; transform: translateX(-50%); }
+.gap-tooltip { position: fixed; inset: auto; width: min(22rem, calc(100vw - 1rem)); margin: 0; padding: .55rem .65rem; border: 0; border-radius: .25rem; background: var(--ink); color: var(--paper); font: 400 .8rem/1.4 system-ui, sans-serif; text-align: left; overflow: auto; overflow-wrap: anywhere; }
 .gap-tooltip-title, .gap-tooltip-summary { display: block; }
 .gap-tooltip-summary { margin-top: .35rem; }
-.gap-dot.near-start .gap-tooltip { left: 0; transform: none; }
-.gap-dot.near-end .gap-tooltip { left: auto; right: 0; transform: none; }
-.gap-dot:not(.dismissed):is(:hover, :focus) .gap-tooltip { display: block; }
+.gap-tooltip-image { display: block; width: auto; height: auto; max-width: 100%; max-height: min(12rem, 36vh); margin-top: .55rem; border-radius: .2rem; }
 .tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--rule); margin: .85rem 0 .7rem; }
 .tabs button { border: 0; border-bottom: 3px solid transparent; padding: .45rem 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--compose); font-weight: 650; }
